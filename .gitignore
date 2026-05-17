@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 
 # PGN 파일 제외
+*.pgn
 game/**/*.pgn
 games/**/*.pgn
 
