@@ -2,8 +2,10 @@
 __pycache__/
 *.pyc
 
-# game 폴더 안의 pgn 파일 제외
+# PGN 파일 제외
 game/**/*.pgn
+games/**/*.pgn
 
-# 단, 폴더 유지를 위한 .gitkeep 파일은 포함
+# 폴더 유지를 위한 .gitkeep 파일은 포함
 !game/**/.gitkeep
+!games/**/.gitkeep
