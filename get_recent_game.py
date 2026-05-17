@@ -1,16 +1,29 @@
 import os
 import requests
 
-USERNAME = "llaayy54"
+USERNAME_ENV = "CHESS_COM_USERNAME"
 SAVE_PATH = "game/latest_game.pgn"
 
 
+def get_username():
+    username = os.getenv(USERNAME_ENV)
+
+    if not username:
+        raise RuntimeError(
+            f"{USERNAME_ENV} 환경변수에 체스닷컴 사용자 이름을 설정해주세요."
+        )
+
+    return username
+
+
 def fetch_latest_game():
+    username = get_username()
+
     headers = {
         "User-Agent": "Mozilla/5.0"
     }
 
-    archives_url = f"https://api.chess.com/pub/player/{USERNAME}/games/archives"
+    archives_url = f"https://api.chess.com/pub/player/{username}/games/archives"
 
     res = requests.get(archives_url, headers=headers)
     res.raise_for_status()

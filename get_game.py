@@ -1,11 +1,18 @@
 import os
 import requests
 
-USERNAME = "USERNAME"  # 여기에 체스닷컴 사용자 이름을 입력하세요
+USERNAME_ENV = "CHESS_COM_USERNAME"
 YEAR = 2026
 MONTH = 4
 
-url = f"https://api.chess.com/pub/player/{USERNAME}/games/{YEAR}/{MONTH:02d}/pgn"
+username = os.getenv(USERNAME_ENV)
+
+if not username:
+    raise RuntimeError(
+        f"{USERNAME_ENV} 환경변수에 체스닷컴 사용자 이름을 설정해주세요."
+    )
+
+url = f"https://api.chess.com/pub/player/{username}/games/{YEAR}/{MONTH:02d}/pgn"
 
 headers = {
     "User-Agent": "Mozilla/5.0"
@@ -22,7 +29,7 @@ folder = f"games/{YEAR}/{MONTH:02d}"
 os.makedirs(folder, exist_ok=True)
 
 # 파일 저장
-filename = f"{folder}/{USERNAME}.pgn"
+filename = f"{folder}/{username}.pgn"
 
 with open(filename, "w", encoding="utf-8") as f:
     f.write(res.text)
