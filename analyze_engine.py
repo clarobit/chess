@@ -12,6 +12,15 @@ THREADS = 8
 HASH = 1024
 DEPTH = 28
 
+PIECE_NAMES = {
+    chess.PAWN: "폰",
+    chess.KNIGHT: "나이트",
+    chess.BISHOP: "비숍",
+    chess.ROOK: "룩",
+    chess.QUEEN: "퀸",
+    chess.KING: "킹",
+}
+
 
 class StockfishAnalyzer:
     def __init__(self):
@@ -33,6 +42,7 @@ class StockfishAnalyzer:
             "eval_text": "분석 대기",
             "eval_value": 0,
             "best_move": None,
+            "explanation": "포지션을 분석하면 추천수의 이유가 여기에 표시됩니다.",
             "fen": None,
             "depth": 0,
             "thinking": False,
@@ -74,6 +84,75 @@ class StockfishAnalyzer:
 
         return eval_text, eval_value
 
+    def _explain_best_move(self, board: chess.Board, move, eval_value):
+        if move is None:
+            return "아직 추천수가 없습니다. 분석이 끝날 때까지 잠시 기다려 주세요."
+
+        piece = board.piece_at(move.from_square)
+
+        if piece is None:
+            return "추천수를 해석하지 못했습니다."
+
+        reasons = []
+
+        try:
+            san = board.san(move)
+        except Exception:
+            san = move.uci()
+
+        moving_piece = PIECE_NAMES.get(piece.piece_type, "기물")
+
+        if board.is_capture(move):
+            captured_piece = board.piece_at(move.to_square)
+
+            if captured_piece is None and board.is_en_passant(move):
+                captured_piece = chess.Piece(chess.PAWN, not piece.color)
+
+            captured_name = (
+                PIECE_NAMES.get(captured_piece.piece_type, "기물")
+                if captured_piece
+                else "기물"
+            )
+            reasons.append(f"상대 {captured_name}을 잡습니다")
+
+        if board.gives_check(move):
+            reasons.append("상대 킹에 체크를 걸어 주도권을 잡습니다")
+
+        if board.is_castling(move):
+            reasons.append("캐슬링으로 왕을 안전하게 두고 룩을 연결합니다")
+
+        if move.promotion:
+            promoted = PIECE_NAMES.get(move.promotion, "기물")
+            reasons.append(f"{promoted}으로 승격해 결정적인 전력을 만듭니다")
+
+        from_rank = chess.square_rank(move.from_square)
+        to_file = chess.square_file(move.to_square)
+        to_rank = chess.square_rank(move.to_square)
+
+        if (
+            piece.piece_type in (chess.KNIGHT, chess.BISHOP)
+            and from_rank in (0, 7)
+        ):
+            reasons.append(f"{moving_piece}을 전개해 다음 공격과 수비에 참여시킵니다")
+
+        if piece.piece_type == chess.PAWN and to_file in (3, 4) and to_rank in (3, 4):
+            reasons.append("중앙 칸을 차지해 공간을 넓힙니다")
+
+        next_board = board.copy()
+        next_board.push(move)
+
+        if next_board.is_checkmate():
+            reasons = ["체크메이트로 바로 게임을 끝냅니다"]
+        elif not reasons:
+            if eval_value >= 200:
+                reasons.append("유리한 평가를 유지하면서 상대 반격을 줄입니다")
+            elif eval_value <= -200:
+                reasons.append("불리한 포지션에서 피해를 줄이고 버틸 기회를 만듭니다")
+            else:
+                reasons.append("균형을 유지하면서 기물 활동성을 개선합니다")
+
+        return f"{san}: " + ", ".join(reasons[:2]) + "."
+
     def _worker_loop(self):
         while self.running:
             with self.lock:
@@ -113,6 +192,11 @@ class StockfishAnalyzer:
                         pv = info.get("pv", [])
                         best_move = pv[0] if pv else None
                         depth = info.get("depth", 0)
+                        explanation = self._explain_best_move(
+                            board,
+                            best_move,
+                            eval_value,
+                        )
 
                         with self.lock:
                             if self.requested_fen == fen:
@@ -120,6 +204,7 @@ class StockfishAnalyzer:
                                     "eval_text": eval_text,
                                     "eval_value": eval_value,
                                     "best_move": best_move,
+                                    "explanation": explanation,
                                     "fen": fen,
                                     "depth": depth,
                                     "thinking": depth < DEPTH,
@@ -131,6 +216,7 @@ class StockfishAnalyzer:
                         "eval_text": f"분석 오류: {e}",
                         "eval_value": 0,
                         "best_move": None,
+                        "explanation": "Stockfish 분석 중 오류가 발생했습니다.",
                         "fen": fen,
                         "depth": 0,
                         "thinking": False,

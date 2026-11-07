@@ -16,7 +16,8 @@ KOREAN_FONT_PATH = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
 BOARD_SIZE = 640
 SQUARE_SIZE = BOARD_SIZE // 8
 EVAL_BAR_WIDTH = 50
-INFO_HEIGHT = 110
+INFO_HEIGHT = 160
+INFO_PADDING = 12
 
 BOARD_X = EVAL_BAR_WIDTH
 BOARD_Y = 0
@@ -224,6 +225,57 @@ def draw_board(screen, board, piece_font, last_move=None):
                 )
 
 
+def draw_wrapped_text(
+    screen,
+    font,
+    text,
+    color,
+    x,
+    y,
+    max_width,
+    line_height,
+    max_lines,
+):
+    words = text.split()
+    lines = []
+    current = ""
+    overflowed = False
+
+    for word in words:
+        candidate = f"{current} {word}".strip()
+
+        if font.size(candidate)[0] <= max_width:
+            current = candidate
+            continue
+
+        if current:
+            lines.append(current)
+
+        current = word
+
+        if len(lines) == max_lines:
+            overflowed = True
+            break
+
+    if current and len(lines) < max_lines:
+        lines.append(current)
+
+    if len(lines) == max_lines and " ".join(words) != " ".join(lines):
+        overflowed = True
+
+    for index, line in enumerate(lines):
+        if index == max_lines - 1 and overflowed:
+            while font.size(line + "...")[0] > max_width and line:
+                line = line[:-1]
+
+            line = line.rstrip() + "..."
+
+        screen.blit(
+            font.render(line, True, color),
+            (x, y + index * line_height),
+        )
+
+
 def draw_info(
     screen,
     info_font,
@@ -284,6 +336,18 @@ def draw_info(
                 BOARD_SIZE + 10 + i * 32,
             ),
         )
+
+    draw_wrapped_text(
+        screen,
+        info_font,
+        f"해설: {analysis['explanation']}",
+        TEXT,
+        INFO_PADDING,
+        BOARD_SIZE + 103,
+        WIDTH - INFO_PADDING * 2,
+        28,
+        2,
+    )
 
 
 def main():
